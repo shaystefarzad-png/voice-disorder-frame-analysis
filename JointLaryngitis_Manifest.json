@@ -1,0 +1,16 @@
+{
+  "Experiment": "JointWindows_Laryngitis_v1",
+  "Disease": "Laryngitis",
+  "SourceSHA256": "8e7f3984adafc31b18dc6f70cbd8588fc9b386770c41d56a0f3e0dd86579554f",
+  "InitialTemporalWindowMS": 25,
+  "InitialFrequencyWindowMS": 75,
+  "JointSearchPasses": 1,
+  "ActualCoordinatesPerPass": 43,
+  "WindowSearchClassifiers": 7,
+  "PostWindowRankers": 4,
+  "SelectionMetric": "Subject CV Accuracy",
+  "GroupedTrainTest": "80/20, seed 1405",
+  "UseEarlierExperimentCheckpoints": false,
+  "Role": "Exploratory; Test previously inspected",
+  "Verification": "MATLAB syntax checked; runtime integration queued on GitHub"
+}
