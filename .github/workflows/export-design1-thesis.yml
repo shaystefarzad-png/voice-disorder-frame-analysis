@@ -25,6 +25,12 @@ jobs:
           path: spasmodic-adaptive/
           run-id: 46219106780
           github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: hyper-design1-fixed
+          path: hyper-fixed-complete/
+          run-id: 46932591344
+          github-token: ${{ github.token }}
       - run: python3 -m pip install --quiet openpyxl
       - name: Export saved feature names, evaluation metrics, predictions and CV curves without refitting
         run: |
@@ -40,9 +46,9 @@ jobs:
               it=iter(wb[name].values);heads=next(it,())
               return [{k:clean(v) for k,v in zip(heads,row)} for row in it if any(v is not None for v in row)]
           cases=[]
-          with zipfile.ZipFile(out/'Frozen_Design1_Assets.zip','w',zipfile.ZIP_DEFLATED) as z:
+          with zipfile.ZipFile(out/'Frozen_Design1_With_Hyper_Assets.zip','w',zipfile.ZIP_DEFLATED) as z:
               for idx in range(1,8):
-                  adaptive=idx==7;root=Path('spasmodic-adaptive') if adaptive else Path('fixed')/f'final-complete-real-d{idx}'
+                  adaptive=idx==7;root=Path('spasmodic-adaptive') if adaptive else Path('hyper-fixed-complete') if idx==2 else Path('fixed')/f'final-complete-real-d{idx}'
                   complete=list(root.rglob('COMPLETE.mat'))
                   books=list(root.glob('Repeat_001/*/*_Results.xlsx'))
                   if len(complete)!=1 or len(books)!=1:
@@ -50,7 +56,7 @@ jobs:
                   wb=load_workbook(books[0],read_only=True,data_only=True)
                   tag='D3_Adaptive' if adaptive else 'D1_FS';label='Spasmodic_AdaptiveFS_Separate' if adaptive else f'Fixed_D1_d{idx}'
                   summary=[r for r in read(wb,'Summary') if r['Design']==tag];assert len(summary)==4
-                  content=dict(Label=label,SourceRun=46219106780 if adaptive else 44480674288,Design=tag,Summary=summary)
+                  content=dict(Label=label,SourceRun=46219106780 if adaptive else 46932591344 if idx==2 else 44480674288,Design=tag,Summary=summary)
                   for name in ['SelectedFeatures','FinalTrainingRanks','ComparableCountSummary']:
                       content[name]=[r for r in read(wb,name) if r.get('Design')==tag]
                   for name in ['Matching','SubjectInventory','SubjectSplit']:
@@ -77,6 +83,6 @@ jobs:
       - uses: actions/github-script@v7
         with:
           script: |
-            const fs=require('fs'),path='design1-thesis-assets/Frozen_Design1_Assets.zip';let sha;
+            const fs=require('fs'),path='design1-thesis-assets/Frozen_Design1_With_Hyper_Assets.zip';let sha;
             try{sha=(await github.rest.repos.getContent({...context.repo,path})).data.sha;}catch(e){if(e.status!==404)throw e;}
             await github.rest.repos.createOrUpdateFileContents({...context.repo,path,sha,message:'Export frozen Design 1 feature identities and separate adaptive Spasmodic evidence without retraining',content:fs.readFileSync(path).toString('base64')});
