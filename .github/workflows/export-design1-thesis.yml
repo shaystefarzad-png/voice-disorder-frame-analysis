@@ -1,0 +1,82 @@
+name: Export frozen Design 1 and separate Spasmodic evidence for thesis
+on:
+  push:
+    paths:
+      - .github/workflows/export-design1-thesis.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  export:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: final-complete-real-d*
+          path: fixed/
+          run-id: 44480674288
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: adaptive-fs-new-d5
+          path: spasmodic-adaptive/
+          run-id: 46219106780
+          github-token: ${{ github.token }}
+      - run: python3 -m pip install --quiet openpyxl
+      - name: Export saved feature names, evaluation metrics, predictions and CV curves without refitting
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from openpyxl import load_workbook
+          import json,math,csv,zipfile,io
+          out=Path('design1-thesis-assets');out.mkdir(exist_ok=True)
+          def clean(v):
+              return None if isinstance(v,float) and not math.isfinite(v) else v
+          def read(wb,name):
+              if name not in wb.sheetnames:return []
+              it=iter(wb[name].values);heads=next(it,())
+              return [{k:clean(v) for k,v in zip(heads,row)} for row in it if any(v is not None for v in row)]
+          cases=[]
+          with zipfile.ZipFile(out/'Frozen_Design1_Assets.zip','w',zipfile.ZIP_DEFLATED) as z:
+              for idx in range(1,8):
+                  adaptive=idx==7;root=Path('spasmodic-adaptive') if adaptive else Path('fixed')/f'final-complete-real-d{idx}'
+                  complete=list(root.rglob('COMPLETE.mat'))
+                  books=list(root.glob('Repeat_001/*/*_Results.xlsx'))
+                  if len(complete)!=1 or len(books)!=1:
+                      cases.append(dict(Source='Fixed_D1',DiseaseIndex=idx,Complete=False));continue
+                  wb=load_workbook(books[0],read_only=True,data_only=True)
+                  tag='D3_Adaptive' if adaptive else 'D1_FS';label='Spasmodic_AdaptiveFS_Separate' if adaptive else f'Fixed_D1_d{idx}'
+                  summary=[r for r in read(wb,'Summary') if r['Design']==tag];assert len(summary)==4
+                  content=dict(Label=label,SourceRun=46219106780 if adaptive else 44480674288,Design=tag,Summary=summary)
+                  for name in ['SelectedFeatures','FinalTrainingRanks','ComparableCountSummary']:
+                      content[name]=[r for r in read(wb,name) if r.get('Design')==tag]
+                  for name in ['Matching','SubjectInventory','SubjectSplit']:
+                      content[name]=read(wb,name)
+                  content['SubjectPredictions']=[{k:v for k,v in r.items() if k in ['SubjectID','Label'] or k.startswith(tag+'_')} for r in read(wb,'SubjectPredictions')]
+                  content['PairedSubjectStatistics']=[r for r in read(wb,'PairedSubjectStatistics') if r.get('Design')==tag]
+                  content['CV_Index']=[r for r in read(wb,'CV_Index') if str(r['DesignAndBranch']).startswith(tag+'_')]
+                  for row in content['CV_Index']:
+                      rows=read(wb,f"CV_{int(row['CVSheetNumber']):02d}")
+                      if rows:
+                          f=io.StringIO();writer=csv.DictWriter(f,fieldnames=list(rows[0]));writer.writeheader();writer.writerows(rows)
+                          z.writestr(label+'/'+row['DesignAndBranch']+'.csv',f.getvalue())
+                  z.writestr(label+'/Case.json',json.dumps(content,ensure_ascii=False,allow_nan=False))
+                  cases.append(dict(Label=label,Disease=summary[0]['Disease'],Design=tag,SourceRun=content['SourceRun'],Complete=True,SelectedFeatureRows=len(content['SelectedFeatures'])))
+                  wb.close()
+              z.writestr('manifest.json',json.dumps(cases,ensure_ascii=False,indent=2))
+          print(json.dumps(cases,ensure_ascii=False,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frozen-design1-thesis-assets
+          path: design1-thesis-assets/
+          retention-days: 30
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const fs=require('fs'),path='design1-thesis-assets/Frozen_Design1_Assets.zip';let sha;
+            try{sha=(await github.rest.repos.getContent({...context.repo,path})).data.sha;}catch(e){if(e.status!==404)throw e;}
+            await github.rest.repos.createOrUpdateFileContents({...context.repo,path,sha,message:'Export frozen Design 1 feature identities and separate adaptive Spasmodic evidence without retraining',content:fs.readFileSync(path).toString('base64')});
