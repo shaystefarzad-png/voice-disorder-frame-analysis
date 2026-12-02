@@ -1,0 +1,11 @@
+{
+  "Purpose": "Complete only fixed D1 for Hyperfunktionelle from original saved checkpoints",
+  "OriginalExecutionSourceSHA256": "51824ea885e25062e96ab37173413fca53836f8e337f0b297425c0c14199199d",
+  "ContinuationSourceSHA256": "8ed9f4da6f93959f327e476b92177976bd6eff7f14e637307d62ace3343011c0",
+  "ScientificIdentitySourceSHA256": "9500988d523447c198ffd4ee69e983b0404888b97a06424375ea1853eac5e184",
+  "ResumeArtifactRun": 44480674288,
+  "PreviousDiseaseIndex": 2,
+  "ChangedScope": "Only design dispatch and statistical row scope; no D1 training-selection mathematics changed",
+  "PlannedOriginalHolmFamily": 144,
+  "HypofunktionelleIncluded": false
+}

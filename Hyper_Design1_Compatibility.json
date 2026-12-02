@@ -1,0 +1,13 @@
+{
+  "OriginalSourceSHA": "51824ea885e25062e96ab37173413fca53836f8e337f0b297425c0c14199199d",
+  "ContinuationSHA": "8ed9f4da6f93959f327e476b92177976bd6eff7f14e637307d62ace3343011c0",
+  "ChangedFunctions": [
+    "VoiceDiseaseModeling_Final_Complete",
+    "pairedSubjectTests",
+    "repeatedComparisons",
+    "runThree"
+  ],
+  "UnchangedFunctions": 77,
+  "OriginalD1TrainingAndSelectionUnchanged": true,
+  "OriginalCheckpointSignaturePreserved": true
+}

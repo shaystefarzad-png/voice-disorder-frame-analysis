@@ -1,0 +1,116 @@
+name: Complete original fixed Design 1 for Hyperfunktionelle
+on:
+  push:
+    paths:
+      - VoiceDiseaseModeling_Design1_HyperResume.m
+      - runHyperDesign1Validation.m
+      - runHyperDesign1Resume.m
+      - .github/workflows/hyper-design1-resume.yml
+  workflow_dispatch:
+    inputs:
+      resume_run_id:
+        type: string
+        default: ''
+      attempt:
+        type: string
+        default: '1'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: original-fixed-design1-hyper-only
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prove original D1 training and selection code and checkpoint identity are unchanged
+        run: python3 ci/check_hyper_design1_continuation.py
+      - uses: matlab-actions/setup-matlab@v2
+        with:
+          release: R2023b
+          products: Statistics_and_Machine_Learning_Toolbox Parallel_Computing_Toolbox
+      - name: Synthetic grouped D1 selection, metrics, voting and resume regression
+        uses: matlab-actions/run-command@v2
+        with:
+          command: runHyperDesign1Validation
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hyper-design1-validation
+          path: |
+            hyper-design1-validation/
+            Hyper_Design1_Compatibility.json
+          retention-days: 30
+  real:
+    needs: validate
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore original fixed-study Hyper checkpoint or this continuation
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.resume_run_id != '' && 'hyper-design1-fixed' || 'final-complete-real-d2' }}
+          path: final-complete-real/disease_2/
+          run-id: ${{ inputs.resume_run_id || '44480674288' }}
+          github-token: ${{ github.token }}
+      - name: Record restored D1 checkpoint inventory
+        shell: python
+        run: |
+          from pathlib import Path
+          root=Path('final-complete-real/disease_2')
+          assert (root/'Study_Protocol.mat').exists()
+          print('Restored D1 fold checkpoint files:',len(list(root.glob('Repeat_001/*/D1_FS/**/Fold_*.mat'))))
+      - uses: matlab-actions/setup-matlab@v2
+        with:
+          release: R2023b
+          products: Statistics_and_Machine_Learning_Toolbox Parallel_Computing_Toolbox
+      - name: Resume only Hyper fixed D1, no other disease or adaptive design
+        timeout-minutes: 320
+        uses: matlab-actions/run-command@v2
+        with:
+          command: runHyperDesign1Resume
+      - name: Record original D1 progress
+        if: always()
+        run: python3 ci/summarize_hyper_design1.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hyper-design1-fixed
+          path: final-complete-real/disease_2/
+          retention-days: 30
+          compression-level: 1
+  continue-or-report:
+    needs: real
+    if: always() && !cancelled() && needs.real.result != 'skipped'
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: hyper-design1-fixed
+          path: saved/
+      - uses: actions/github-script@v7
+        env:
+          ATTEMPT: ${{ inputs.attempt || '1' }}
+        with:
+          script: |
+            const fs=require('fs');const p=JSON.parse(fs.readFileSync('saved/Hyper_D1_Progress.json','utf8'));
+            const attempt=Number(process.env.ATTEMPT);
+            if(!p.Complete && p.CanResume && attempt<4) {
+              await github.rest.actions.createWorkflowDispatch({...context.repo,workflow_id:'hyper-design1-resume.yml',ref:context.ref,inputs:{resume_run_id:String(context.runId),attempt:String(attempt+1)}});
+              core.summary.addRaw('Original D1 continuation requested.');
+            } else if(!p.Complete) core.warning('Hyper fixed D1 is still incomplete; inspect saved progress.');
+            if(p.Complete) {
+              const result=JSON.parse(fs.readFileSync('saved/Final_Report.json','utf8'));
+              if(result.Summary.length!==4 || result.Summary.some(x=>x.Design!=='D1_FS'||x.Disease!=='Hyperfunktionelle'))throw Error('Incorrect result scope');
+              const path='hyper-design1-results/Final_Report.json';let sha;
+              try{sha=(await github.rest.repos.getContent({...context.repo,path})).data.sha;}catch(e){if(e.status!==404)throw e;}
+              await github.rest.repos.createOrUpdateFileContents({...context.repo,path,sha,message:'Report completed original fixed Design 1 for Hyperfunktionelle',content:fs.readFileSync('saved/Final_Report.json').toString('base64')});
+            }
+            core.summary.addRaw(`Fixed D1 complete: ${p.Complete}; D1 fold checkpoints: ${p.SavedD1FoldFiles}`);await core.summary.write();
