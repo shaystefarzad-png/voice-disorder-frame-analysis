@@ -1,0 +1,37 @@
+name: Design 1 MATLAB - RF and KNN3
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    name: ${{ matrix.classifier }} / disease ${{ matrix.disease }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        classifier: [RandomForest, KNN3]
+        disease: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: matlab-actions/setup-matlab@v2
+        with:
+          release: R2023b
+          products: Statistics_and_Machine_Learning_Toolbox Parallel_Computing_Toolbox
+      - name: Run all Design 1 scenarios for this pair
+        uses: matlab-actions/run-command@v2
+        with:
+          command: runDesign1RFKNN3('${{ matrix.classifier }}', ${{ matrix.disease }})
+      - name: Upload disease workbook and run status
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: design1-${{ matrix.classifier }}-disease-${{ matrix.disease }}
+          if-no-files-found: warn
+          retention-days: 30
+          path: |
+            design1-rf-knn3-results/${{ matrix.classifier }}/disease_${{ matrix.disease }}/Repeat_001/*/*_Results.xlsx
+            design1-rf-knn3-results/${{ matrix.classifier }}/disease_${{ matrix.disease }}/Run_Status.xlsx
+            design1-rf-knn3-results/${{ matrix.classifier }}/disease_${{ matrix.disease }}/Execution_Log.txt
